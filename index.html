@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Clock · SoBegins</title>
+<link rel="preload" href="garamond-regular.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face {
+    font-family: "SB Garamond";
+    src: url("garamond-regular.woff2") format("woff2");
+    font-weight: 400; font-style: normal; font-display: block;
+  }
+  @font-face {
+    font-family: "SB Garamond";
+    src: url("garamond-italic.woff2") format("woff2");
+    font-weight: 400; font-style: italic; font-display: swap;
+  }
+  :root {
+    color-scheme: light dark;
+    --ink: #2C2A26;
+    --soft: #7A7369;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #E3DED6; --soft: #A39C92; }
+  }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: "SB Garamond", "EB Garamond", "Iowan Old Style", Georgia, serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    user-select: none; overflow: hidden;
+  }
+  #time {
+    font-size: clamp(30px, min(19vw, 52vh), 72px);
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  #time .sep { display: inline-block; transform: translateY(-0.06em); margin: 0 0.02em; }
+  #time .ampm { font-size: 0.3em; margin-left: 0.2em; letter-spacing: 0.08em; color: var(--soft); }
+  #date {
+    margin-top: 0.45em;
+    font-size: clamp(12px, min(5vw, 13vh), 16px);
+    font-style: italic;
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  #date:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="time" aria-live="off"></div>
+<div id="date"></div>
+<script>
+(function () {
+  // Options: ?h=12 or ?h=24 to force the hour style; ?date=0 to hide the date.
+  var q = new URLSearchParams(location.search);
+  var h = q.get("h");
+  var showDate = q.get("date") !== "0";
+  var timeOpts = { hour: "numeric", minute: "2-digit" };
+  if (h === "12") timeOpts.hour12 = true;
+  if (h === "24") { timeOpts.hourCycle = "h23"; timeOpts.hour = "2-digit"; }
+  var tf = new Intl.DateTimeFormat(undefined, timeOpts);
+  var df = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
+  var timeEl = document.getElementById("time");
+  var dateEl = document.getElementById("date");
+  var timer = null;
+
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+
+  function render() {
+    var now = new Date();
+    var html = "";
+    tf.formatToParts(now).forEach(function (p) {
+      if (p.type === "dayPeriod") html += '<span class="ampm">' + esc(p.value.toLowerCase()) + "</span>";
+      else if (p.type === "literal" && p.value.indexOf(":") !== -1) html += '<span class="sep">:</span>';
+      else if (p.type === "literal" && /^\s+$/.test(p.value)) html += "";
+      else html += esc(p.value);
+    });
+    if (timeEl.innerHTML !== html) timeEl.innerHTML = html;
+    var d = showDate ? df.format(now) : "";
+    if (dateEl.textContent !== d) dateEl.textContent = d;
+    document.title = timeEl.textContent;
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    var now = new Date();
+    var wait = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 30;
+    timer = setTimeout(function () { render(); schedule(); }, wait);
+  }
+
+  function refresh() { render(); schedule(); }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+  window.addEventListener("focus", refresh);
+  window.addEventListener("pageshow", refresh);
+  refresh();
+})();
+</script>
+</body>
+</html>
